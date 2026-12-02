@@ -2,12 +2,13 @@ package dev.jeeblejuice.soundscape.model
 
 import org.json.JSONArray
 
-enum class SceneId { RAINY_ROOM, NIGHT_TRAIN, FOREST_CABIN }
+enum class SceneId { RAINY_ROOM, NIGHT_TRAIN, FOREST_CABIN, OCEAN_AT_NIGHT, CAFE }
 
 enum class SoundKind {
     RAIN, DROPS, ROOM, TRAFFIC, THUNDER,
     CARRIAGE, RAILS, WIND, TUNNEL, PASSING_TRAIN,
-    FIRE, CABIN_RAIN, CREAKS, OWL
+    FIRE, CABIN_RAIN, CREAKS, OWL,
+    SURF, SHORE_WASH, WAVE_BREAK, MURMUR, CERAMIC, STEAM
 }
 
 data class LayerDefinition(

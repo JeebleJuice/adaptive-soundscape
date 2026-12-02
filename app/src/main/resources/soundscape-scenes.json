@@ -34,5 +34,29 @@
       {"id":"timber_creaks","name":"Timber creaks","kind":"CREAKS","volume":0.32,"intervalSeconds":[12,35]},
       {"id":"distant_owl","name":"Distant owl","kind":"OWL","volume":0.22,"intervalSeconds":[35,80]}
     ]
+  },
+  {
+    "id": "OCEAN_AT_NIGHT",
+    "title": "Ocean at night",
+    "subtitle": "Rolling surf beneath a moonlit sky",
+    "layers": [
+      {"id":"rolling_surf","name":"Rolling surf","kind":"SURF","volume":0.66},
+      {"id":"shore_wash","name":"Shore wash","kind":"SHORE_WASH","volume":0.52},
+      {"id":"sea_breeze","name":"Sea breeze","kind":"WIND","volume":0.32},
+      {"id":"breaking_wave","name":"Breaking waves","kind":"WAVE_BREAK","volume":0.44,"intervalSeconds":[12,25]},
+      {"id":"ocean_thunder","name":"Distant thunder","kind":"THUNDER","volume":0.24,"intervalSeconds":[50,110]}
+    ]
+  },
+  {
+    "id": "CAFE",
+    "title": "Café",
+    "subtitle": "Quiet conversation on a rainy street",
+    "layers": [
+      {"id":"conversation","name":"Conversation murmur","kind":"MURMUR","volume":0.64},
+      {"id":"street","name":"Street ambience","kind":"TRAFFIC","volume":0.33},
+      {"id":"cafe_rain","name":"Rain outside","kind":"RAIN","volume":0.30},
+      {"id":"cups","name":"Cups and saucers","kind":"CERAMIC","volume":0.46,"intervalSeconds":[8,21]},
+      {"id":"espresso","name":"Espresso steam","kind":"STEAM","volume":0.43,"intervalSeconds":[25,50]}
+    ]
   }
 ]

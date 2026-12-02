@@ -73,6 +73,7 @@ class SoundscapeService : MediaSessionService() {
                 intent.getFloatExtra(EXTRA_VOLUME, 0f),
             )
             ACTION_MASTER_VOLUME -> engine.setMasterVolume(intent.getFloatExtra(EXTRA_VOLUME, .8f))
+            ACTION_PREVIEW_EVENT -> engine.previewEvent(intent.getStringExtra(EXTRA_LAYER).orEmpty())
             ACTION_TIMER -> startTimer(intent.getIntExtra(EXTRA_TIMER_MINUTES, 0))
         }
     }
@@ -115,6 +116,7 @@ class SoundscapeService : MediaSessionService() {
         const val ACTION_APPLY_MIX = "dev.jeeblejuice.soundscape.APPLY_MIX"
         const val ACTION_LAYER_VOLUME = "dev.jeeblejuice.soundscape.LAYER_VOLUME"
         const val ACTION_MASTER_VOLUME = "dev.jeeblejuice.soundscape.MASTER_VOLUME"
+        const val ACTION_PREVIEW_EVENT = "dev.jeeblejuice.soundscape.PREVIEW_EVENT"
         const val ACTION_TIMER = "dev.jeeblejuice.soundscape.TIMER"
         const val EXTRA_SCENE = "scene"
         const val EXTRA_LAYER = "layer"

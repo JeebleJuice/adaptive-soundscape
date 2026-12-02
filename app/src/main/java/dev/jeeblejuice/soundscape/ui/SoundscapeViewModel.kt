@@ -66,6 +66,14 @@ class SoundscapeViewModel(application: Application) : AndroidViewModel(applicati
         persist(mix)
     }
 
+    fun previewEvent(layerId: String) {
+        if (!playback.value.isPlaying) return
+        dispatch(Intent(app, SoundscapeService::class.java).apply {
+            action = SoundscapeService.ACTION_PREVIEW_EVENT
+            putExtra(SoundscapeService.EXTRA_LAYER, layerId)
+        })
+    }
+
     fun setLayerVolume(layerId: String, volume: Float) {
         val current = playback.value.mix
         val mix = current.copy(layerVolumes = current.layerVolumes + (layerId to volume))

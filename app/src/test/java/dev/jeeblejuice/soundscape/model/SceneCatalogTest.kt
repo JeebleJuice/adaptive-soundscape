@@ -5,8 +5,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SceneCatalogTest {
-    @Test fun `catalog contains three scenes with loops and events`() {
-        assertEquals(3, SceneCatalog.scenes.size)
+    @Test fun `catalog contains five scenes with loops and events`() {
+        assertEquals(5, SceneCatalog.scenes.size)
         SceneCatalog.scenes.forEach { scene ->
             assertTrue(scene.layers.count { it.continuous } >= 3)
             assertTrue(scene.layers.count { !it.continuous } >= 2)

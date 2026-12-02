@@ -95,6 +95,7 @@ fun SoundscapeApp(viewModel: SoundscapeViewModel) {
         onSaveFavourite = viewModel::saveFavourite,
         onLoadFavourite = viewModel::loadFavourite,
         onDeleteFavourite = viewModel::deleteFavourite,
+        onPreviewEvent = viewModel::previewEvent,
     )
 }
 
@@ -111,6 +112,7 @@ fun SoundscapeScreen(
     onSaveFavourite: (String) -> Unit,
     onLoadFavourite: (FavouriteMix) -> Unit,
     onDeleteFavourite: (String) -> Unit,
+    onPreviewEvent: (String) -> Unit = {},
 ) {
     var showMixer by remember { mutableStateOf(false) }
     var showTimer by remember { mutableStateOf(false) }
@@ -146,7 +148,7 @@ fun SoundscapeScreen(
                         onSave = { showSave = true },
                     )
                 }
-                if (showMixer) item { Mixer(playback.mix, onMasterVolume, onLayerVolume) }
+                if (showMixer) item { Mixer(playback, onMasterVolume, onLayerVolume, onPreviewEvent) }
                 if (showTimer) item { TimerPanel(playback, onTimer) }
                 if (favourites.isNotEmpty()) item {
                     Favourites(favourites, onLoadFavourite, onDeleteFavourite)
@@ -234,7 +236,13 @@ private fun ActionButton(icon: androidx.compose.ui.graphics.vector.ImageVector, 
 }
 
 @Composable
-private fun Mixer(mix: Mix, onMaster: (Float) -> Unit, onLayer: (String, Float) -> Unit) {
+private fun Mixer(
+    playback: PlaybackSnapshot,
+    onMaster: (Float) -> Unit,
+    onLayer: (String, Float) -> Unit,
+    onPreviewEvent: (String) -> Unit,
+) {
+    val mix = playback.mix
     Card(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp).testTag("mixer"),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = .92f)),
@@ -245,22 +253,43 @@ private fun Mixer(mix: Mix, onMaster: (Float) -> Unit, onLayer: (String, Float) 
             VolumeRow("Master", mix.masterVolume, onMaster)
             HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = .25f))
             SceneCatalog.get(mix.sceneId).layers.forEach { layer ->
-                VolumeRow(layer.name, mix.layerVolumes[layer.id] ?: layer.defaultVolume) { onLayer(layer.id, it) }
+                val volume = mix.layerVolumes[layer.id] ?: layer.defaultVolume
+                VolumeRow(
+                    layer.name,
+                    volume,
+                    onChange = { onLayer(layer.id, it) },
+                    onPreview = if (layer.continuous) null else { { onPreviewEvent(layer.id) } },
+                    previewEnabled = playback.isPlaying && volume > 0f,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun VolumeRow(label: String, value: Float, onChange: (Float) -> Unit) {
+private fun VolumeRow(
+    label: String,
+    value: Float,
+    onChange: (Float) -> Unit,
+    onPreview: (() -> Unit)? = null,
+    previewEnabled: Boolean = false,
+) {
     Column(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-        Row(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(label, modifier = Modifier.weight(1f), fontSize = 15.sp)
             Text("${(value * 100).toInt()}%", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+            if (onPreview != null) {
+                TextButton(
+                    onClick = onPreview,
+                    enabled = previewEnabled,
+                    modifier = Modifier.semantics { contentDescription = "Play $label now" },
+                ) { Text("Play now") }
+            }
         }
         Slider(
             value = value,
             onValueChange = onChange,
+            onValueChangeFinished = onPreview,
             modifier = Modifier.semantics { contentDescription = "$label volume" },
         )
     }
@@ -374,6 +403,42 @@ private fun SceneVisual(scene: SceneDefinition, intensity: Float, isPlaying: Boo
                 }
                 drawCircle(Color(0xFFFFA95E).copy(alpha = .16f + intensity * .12f), size.minDimension * .22f, Offset(size.width * .5f, size.height * .72f))
             }
+            SceneId.OCEAN_AT_NIGHT -> {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF1A2A4A), Color(0xFF0A292E))))
+                drawCircle(Color(0xFFC6DCEE), size.minDimension * .065f, Offset(size.width * .71f, size.height * .22f))
+                repeat(7) { wave ->
+                    val height = size.height * (.47f + wave * .084f)
+                    val path = Path().apply {
+                        moveTo(0f, height)
+                        repeat(41) { index ->
+                            val x = size.width * index / 40
+                            val y = height + sin(index * .14f + wave + phase * 6.28f) * (4f + intensity * 14f)
+                            lineTo(x, y)
+                        }
+                    }
+                    drawPath(path, Color(0xFF81B7C4).copy(alpha = .17f + wave * .025f), style = Stroke(2f))
+                }
+            }
+            SceneId.CAFE -> {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF58372C), Color(0xFF201917))))
+                repeat(3) { lamp ->
+                    val x = size.width * (.23f + lamp * .27f)
+                    val center = Offset(x, size.height * .33f)
+                    drawLine(Color(0xFF201512), Offset(x, 0f), center, 3f)
+                    drawCircle(Brush.radialGradient(
+                        listOf(Color(0xFFFABA77).copy(alpha = .35f + intensity * .3f), Color.Transparent),
+                        center = center,
+                        radius = size.minDimension * .28f,
+                    ), size.minDimension * .28f, center)
+                    drawCircle(Color(0xFFF7CD91), size.minDimension * .025f, center)
+                }
+                repeat(10) { wisp ->
+                    val y = size.height * (.68f - ((wisp * .1f + phase) % 1f) * .21f)
+                    val x = size.width * (.5f + sin(phase * 6.28f + wisp) * .036f)
+                    drawCircle(Color(0xFFEDF0DB).copy(alpha = .12f), size.minDimension * .014f, Offset(x, y))
+                }
+                drawLine(Color(0xFFB68160), Offset(size.width * .18f, size.height * .75f), Offset(size.width * .82f, size.height * .75f), 5f)
+            }
         }
     }
 }
@@ -382,4 +447,6 @@ private fun sceneBackground(id: SceneId) = when (id) {
     SceneId.RAINY_ROOM -> Color(0xFF173230)
     SceneId.NIGHT_TRAIN -> Color(0xFF111B34)
     SceneId.FOREST_CABIN -> Color(0xFF203024)
+    SceneId.OCEAN_AT_NIGHT -> Color(0xFF15263C)
+    SceneId.CAFE -> Color(0xFF483025)
 }

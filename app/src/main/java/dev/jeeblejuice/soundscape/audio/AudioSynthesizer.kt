@@ -7,6 +7,7 @@ import java.io.FileOutputStream
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
+import kotlin.math.floor
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -20,7 +21,7 @@ class AudioSynthesizer(private val directory: File) {
 
     @Synchronized fun fileFor(kind: SoundKind): File {
         directory.mkdirs()
-        val file = File(directory, "${kind.name.lowercase()}_v2.wav")
+        val file = File(directory, "${kind.name.lowercase()}_v3.wav")
         if (!file.exists() || file.length() < 1_000) {
             val temporary = File.createTempFile("sound-", ".wav", directory)
             try {
@@ -37,6 +38,7 @@ class AudioSynthesizer(private val directory: File) {
         val event = kind in setOf(
             SoundKind.DROPS, SoundKind.THUNDER, SoundKind.TUNNEL,
             SoundKind.PASSING_TRAIN, SoundKind.CREAKS, SoundKind.OWL,
+            SoundKind.WAVE_BREAK, SoundKind.CERAMIC, SoundKind.STEAM,
         )
         val durationSeconds = if (event) 5 else 23 + kind.ordinal * 2
         val count = sampleRate * durationSeconds
@@ -44,26 +46,37 @@ class AudioSynthesizer(private val directory: File) {
         val random = Random(kind.ordinal * 7_919 + 41)
         var smooth = 0.0
         var slow = 0.0
+        var mid = 0.0
         val samples = ShortArray(count + overlap) { index ->
             val t = index.toDouble() / sampleRate
             val white = random.nextDouble(-1.0, 1.0)
             smooth = smooth * .92 + white * .08
             slow = slow * .997 + white * .003
+            mid = mid * .977 + white * .023
             val value = when (kind) {
-                SoundKind.RAIN -> smooth * .72 + white * .16 + sin(2 * PI * .11 * t) * .04
-                SoundKind.DROPS -> droplets(t, white)
-                SoundKind.ROOM -> slow * .45 + sin(2 * PI * 58 * t) * .05
-                SoundKind.TRAFFIC -> slow * .68 + sin(2 * PI * (44 + 4 * sin(t * .4)) * t) * .08
-                SoundKind.THUNDER -> thunder(t, smooth)
+                SoundKind.RAIN -> smooth * .78 + white * .18 + mid * .5
+                SoundKind.DROPS -> (smooth * 1.55 + mid + white * .16) * dropletTimes.sumOf { pulse(t - it, 38.0) }
+                SoundKind.ROOM -> slow * 1.6 + mid * .6
+                SoundKind.TRAFFIC -> (slow * 2.8 + mid * .95) * (.2 + .85 * hills(t, 9.3))
+                SoundKind.THUNDER -> thunder(t, slow, mid)
                 SoundKind.CARRIAGE -> smooth * .32 + sin(2 * PI * 47 * t) * .18 + sin(2 * PI * 94 * t) * .06
                 SoundKind.RAILS -> railRhythm(t, smooth)
-                SoundKind.WIND -> slow * (0.55 + .25 * sin(2 * PI * .08 * t))
+                SoundKind.WIND -> (slow * 1.5 + mid * .8) * (.45 + .55 * hills(t, 11.7))
                 SoundKind.TUNNEL -> tunnel(t, smooth)
                 SoundKind.PASSING_TRAIN -> passingTrain(t, smooth)
-                SoundKind.FIRE -> fire(t, white, smooth)
-                SoundKind.CABIN_RAIN -> smooth * .65 + white * .11 + sin(2 * PI * 2.2 * t) * .025
+                SoundKind.FIRE -> fire(t, smooth, slow, mid)
+                SoundKind.CABIN_RAIN -> smooth * .46 + mid * .95
                 SoundKind.CREAKS -> creak(t)
                 SoundKind.OWL -> owl(t)
+                SoundKind.SURF -> (slow * 2.2 + mid * 1.2 + smooth * .2) * (.35 + .75 * hills(t, 7.2))
+                SoundKind.SHORE_WASH -> (smooth * .65 + white * .12 + mid * .55) * (.25 + .85 * hills(t + 2, 5.9))
+                SoundKind.WAVE_BREAK -> arch(t - .12, 3.8) * (slow * 2.2 + mid * 1.5 + smooth * .88 + white * .15)
+                SoundKind.MURMUR -> {
+                    val babble = .35 + .28 * hills(t, .61) + .23 * hills(t + .23, 1.13) + .17 * hills(t, 2.7)
+                    (mid * 1.6 + slow * .9 + (smooth - mid) * .3) * babble
+                }
+                SoundKind.CERAMIC -> ceramic(t, smooth)
+                SoundKind.STEAM -> arch(t - .15, 3.65) * (white * .2 + smooth * .92 + mid * .52) * (.8 + .2 * hills(t, .37))
             }
             val loopEdge = if (event) eventEnvelope(t, durationSeconds.toDouble()) else 1.0
             (value * loopEdge * 18_000).toInt().coerceIn(-32_000, 32_000).toShort()
@@ -81,17 +94,9 @@ class AudioSynthesizer(private val directory: File) {
         }
     }
 
-    private fun droplets(t: Double, noise: Double): Double {
-        return dropletTimes.sumOf { hit ->
-            val d = t - hit
-            if (d in 0.0..0.18) sin(2 * PI * (900 - 1_800 * d) * d) * exp(-24 * d) else 0.0
-        } + noise * .015
-    }
-
-    private fun thunder(t: Double, noise: Double): Double {
-        val d = t - .55
-        if (d !in 0.0..3.8) return 0.0
-        return (noise * .7 + sin(2 * PI * 38 * d) * .24) * exp(-.72 * d) * (1 - exp(-9 * d))
+    private fun thunder(t: Double, slow: Double, mid: Double): Double {
+        val envelope = pulse(t - .1, .92) + .65 * pulse(t - .72, 1.4) + .25 * pulse(t - 1.65, 1.7)
+        return (slow * 6 + mid * 1.7) * envelope
     }
 
     private fun railRhythm(t: Double, noise: Double): Double {
@@ -113,9 +118,23 @@ class AudioSynthesizer(private val directory: File) {
         return envelope * (noise * .42 + sin(2 * PI * pitch * d) * .2)
     }
 
-    private fun fire(t: Double, white: Double, smooth: Double): Double {
-        val crackle = if (abs(sin(t * 13.7) * sin(t * 7.1)) > .93) white * .9 else 0.0
-        return smooth * .28 + crackle
+    private fun fire(t: Double, smooth: Double, slow: Double, mid: Double): Double {
+        val strength = .3 + .7 * hills(floor(t / .43), 7.9)
+        return slow * 1.9 + smooth * .14 + (smooth * .72 + mid * .85) * strength * pulse(t % .43, 30.0)
+    }
+
+    private fun ceramic(t: Double, noise: Double): Double {
+        val first = t - .25
+        val second = t - .63
+        return (sin(2 * PI * 1120 * first) * .22 + sin(2 * PI * 1710 * first) * .09 + noise * .6) * pulse(first, 34.0) +
+            (sin(2 * PI * 980 * second) * .16 + noise * .45) * pulse(second, 40.0)
+    }
+
+    private fun arch(age: Double, duration: Double) = if (age in 0.0..duration) sin(PI * age / duration) else 0.0
+    private fun pulse(age: Double, decay: Double) = if (age >= 0) (1 - exp(-age * 130)) * exp(-age * decay) else 0.0
+    private fun hills(t: Double, period: Double): Double {
+        val swell = .5 + .5 * sin(2 * PI * t / period)
+        return swell * swell
     }
 
     private fun creak(t: Double): Double {

@@ -6,7 +6,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dev.jeeblejuice.soundscape.model.FavouriteMix
 import dev.jeeblejuice.soundscape.model.Mix
-import dev.jeeblejuice.soundscape.model.SceneId
+import dev.jeeblejuice.soundscape.model.SceneCatalog
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.UUID
@@ -35,7 +35,7 @@ class SettingsRepository(private val context: Context) {
             val current = MixCodec.decode(preferences[favouritesKey].orEmpty())
             val favourite = FavouriteMix(
                 UUID.randomUUID().toString(),
-                name.trim().take(60).ifBlank { SceneIdLabel.forId(mix.sceneId) },
+                name.trim().take(60).ifBlank { "${SceneCatalog.get(mix.sceneId).title} mix" },
                 mix,
                 System.currentTimeMillis(),
             )
@@ -48,13 +48,5 @@ class SettingsRepository(private val context: Context) {
             val current = MixCodec.decode(preferences[favouritesKey].orEmpty())
             preferences[favouritesKey] = MixCodec.encode(current.filterNot { it.id == id })
         }
-    }
-}
-
-private object SceneIdLabel {
-    fun forId(id: SceneId) = when (id) {
-        SceneId.RAINY_ROOM -> "Rainy room mix"
-        SceneId.NIGHT_TRAIN -> "Night train mix"
-        SceneId.FOREST_CABIN -> "Forest cabin mix"
     }
 }

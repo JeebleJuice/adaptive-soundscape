@@ -144,23 +144,29 @@ class SoundscapeEngine(
         eventJobs += scope.launch {
             while (isActive) {
                 delay(scheduler.nextDelayMillis(layer))
-                if (!sessionPlayer.isPlaying || mix.layerVolumes[layer.id] == 0f) continue
-                val player = ExoPlayer.Builder(context).build().apply {
-                    setAudioAttributes(audioAttributes, false)
-                    volume = effectiveVolume(layer.id)
-                    setMediaItem(itemFor(layer))
-                    prepare()
-                    play()
-                }
-                eventPlayers[player] = layer.id
-                player.addListener(object : Player.Listener {
-                    override fun onPlaybackStateChanged(playbackState: Int) {
-                        if (playbackState == Player.STATE_ENDED) releaseEvent(player)
-                    }
-                    override fun onPlayerError(error: PlaybackException) = releaseEvent(player)
-                })
+                if (layer.id !in eventPlayers.values) previewEvent(layer.id)
             }
         }
+    }
+
+    fun previewEvent(layerId: String) {
+        if (!sessionPlayer.isPlaying || mix.layerVolumes[layerId] == 0f) return
+        val layer = SceneCatalog.get(mix.sceneId).layers.find { it.id == layerId && !it.continuous } ?: return
+        eventPlayers.filterValues { it == layerId }.keys.forEach(::releaseEvent)
+        val player = ExoPlayer.Builder(context).build().apply {
+            setAudioAttributes(audioAttributes, false)
+            volume = effectiveVolume(layer.id)
+            setMediaItem(itemFor(layer))
+        }
+        eventPlayers[player] = layer.id
+        player.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED) releaseEvent(player)
+            }
+            override fun onPlayerError(error: PlaybackException) = releaseEvent(player)
+        })
+        player.prepare()
+        player.play()
     }
 
     private fun releaseEvent(player: ExoPlayer) {
